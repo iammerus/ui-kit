@@ -18,7 +18,7 @@
 import { useTable } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Columns3, Search } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { cn } from '../../lib/utils.js';
 import { Button } from './button.js';
@@ -171,17 +171,42 @@ export function DataTable<TData extends RowData>({
 }: DataTableProps<TData>) {
   const paginated = pagination && !virtualize;
 
+  const [sorting, setSorting] = useState(initialSorting);
+
   const table: TableInstance<TData> = useTable({
     features: dataTableFeatures,
     data,
     columns,
-    initialState: { sorting: initialSorting, pagination: { pageIndex: 0, pageSize } },
+    initialState: { pagination: { pageIndex: 0, pageSize } },
+    state: { sorting },
+    // A new order puts different records on every page, so start from the top.
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      table.setPageIndex(0);
+    },
     globalFilterFn: 'includesString',
     // The paginated row model is always registered; this bypasses it.
     manualPagination: !paginated,
+    /*
+     * TanStack returns to page 1 whenever `data` changes, and a list that
+     * polls hands over a new array on every refetch, so page 2 could not be
+     * read for longer than one poll. A new search or sort still starts from
+     * page 1, and the layout effect below leaves a page the rows no longer
+     * reach.
+     */
+    autoResetPageIndex: false,
     enableRowSelection,
     getRowId,
   });
+
+  const { pageIndex } = table.state.pagination;
+  const pageCount = table.getPageCount();
+  // Before paint, or the empty state flashes for a frame on the way back.
+  useLayoutEffect(() => {
+    if (paginated && pageIndex > 0 && pageIndex >= pageCount) {
+      table.setPageIndex(Math.max(0, pageCount - 1));
+    }
+  }, [table, paginated, pageIndex, pageCount]);
 
   const visibleRows = table.getRowModel().rows;
   const leafColumns = table.getVisibleLeafColumns();
@@ -345,7 +370,10 @@ export function DataTable<TData extends RowData>({
             <Input
               size="sm"
               value={(table.state.globalFilter as string | undefined) ?? ''}
-              onChange={(event) => table.setGlobalFilter(event.target.value)}
+              onChange={(event) => {
+                table.setGlobalFilter(event.target.value);
+                table.setPageIndex(0);
+              }}
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
               startAdornment={<Search />}

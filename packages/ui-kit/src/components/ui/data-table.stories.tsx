@@ -348,3 +348,9 @@ export const FullyLoadedDark: Story = {
   tags: ['!autodocs'],
   render: FullyLoaded.render,
 };
+
+export const TreeDark: Story = {
+  globals: { theme: 'dark' },
+  tags: ['!autodocs'],
+  render: Tree.render,
+};

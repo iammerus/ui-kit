@@ -88,6 +88,22 @@ export interface DataTableProps<TData extends RowData> {
   getRowId?: (row: TData) => string;
   onRowClick?: (row: TData) => void;
   initialSorting?: SortingState;
+  /**
+   * Nested rows, for a tree. Expanded rows render beneath their parent and
+   * page with the rest. The table draws no toggle: a cell renders its own
+   * from `row.getCanExpand()` and `row.toggleExpanded()`, and indents by
+   * `row.depth`. Pass `getRowId` too, or the expanded rows follow position.
+   *
+   * Search matches top-level rows only: a child whose parent does not match
+   * is not found, expanded or not. Turn search off for a tree whose children
+   * are what people look for.
+   */
+  getSubRows?: (row: TData) => readonly TData[] | undefined;
+  /**
+   * Whether a row can expand. Defaults to having sub-rows; override it for
+   * children that load on demand and are not there until the first expand.
+   */
+  getRowCanExpand?: (row: TData) => boolean;
 
   /* ------------------------------------------------------- size strategy */
   /**
@@ -161,6 +177,8 @@ export function DataTable<TData extends RowData>({
   getRowId,
   onRowClick,
   initialSorting = [],
+  getSubRows,
+  getRowCanExpand,
   pagination = true,
   pageSize = 25,
   virtualize = false,
@@ -195,8 +213,12 @@ export function DataTable<TData extends RowData>({
      * reach.
      */
     autoResetPageIndex: false,
+    // Same reset for expanded rows: loading a row's children changes `data`.
+    autoResetExpanded: false,
     enableRowSelection,
     getRowId,
+    getSubRows,
+    getRowCanExpand: getRowCanExpand ? (row) => getRowCanExpand(row.original) : undefined,
   });
 
   const { pageIndex } = table.state.pagination;
@@ -258,7 +280,7 @@ export function DataTable<TData extends RowData>({
        * row, so "row 340 of 4000" is announced correctly even though only
        * fifteen `<tr>`s exist.
        */
-      aria-rowcount={table.getFilteredRowModel().rows.length}
+      aria-rowcount={table.getPrePaginatedRowModel().rows.length}
     >
       {caption ? <caption className="sr-only">{caption}</caption> : null}
       <TableHeader>

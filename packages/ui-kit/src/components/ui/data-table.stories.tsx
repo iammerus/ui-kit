@@ -295,6 +295,20 @@ export const Tree: Story = {
   ),
 };
 
+/**
+ * Below `lg` each row becomes a card: the header row hides and every cell
+ * carries its column's name. Narrow the viewport to see it.
+ */
+export const Stacked: Story = {
+  args: { stackBelow: 'lg' },
+  globals: { viewport: { value: 'mobile2' } },
+  render: (args) => (
+    <div className="p-4">
+      <DataTable {...args} />
+    </div>
+  ),
+};
+
 export const Loading: Story = {
   args: { loading: true },
   render: (args) => (
@@ -353,4 +367,10 @@ export const TreeDark: Story = {
   globals: { theme: 'dark' },
   tags: ['!autodocs'],
   render: Tree.render,
+};
+
+export const StackedDark: Story = {
+  ...Stacked,
+  globals: { ...Stacked.globals, theme: 'dark' },
+  tags: ['!autodocs'],
 };

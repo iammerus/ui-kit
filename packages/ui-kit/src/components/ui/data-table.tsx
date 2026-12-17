@@ -121,6 +121,19 @@ export interface DataTableProps<TData extends RowData> {
   /** Height of the scroll container when virtualizing. */
   virtualizeHeight?: string;
 
+  /* --------------------------------------------------------------- layout */
+  /**
+   * Below this breakpoint each row stacks into a card: the header row hides
+   * and every cell is labelled with its column's header. For tables whose
+   * columns do not fit a phone even with horizontal scroll, such as long names
+   * or wrapping labels.
+   *
+   * The first column is the card's title and gets no label, and neither does
+   * a column whose header is not a string. Sorting is not reachable while
+   * stacked, because it lives in the hidden header row.
+   */
+  stackBelow?: StackBreakpoint;
+
   /** Describes the table for screen readers. Strongly recommended. */
   caption?: string;
   className?: string;
@@ -128,6 +141,36 @@ export interface DataTableProps<TData extends RowData> {
 }
 
 const ESTIMATED_ROW_HEIGHT = 41;
+
+export type StackBreakpoint = 'sm' | 'md' | 'lg';
+
+// Whole class names, so Tailwind finds them when it scans the published code.
+const STACKED = {
+  sm: {
+    table: 'block sm:table',
+    head: 'hidden sm:table-header-group',
+    body: 'block sm:table-row-group',
+    row: 'block py-2 sm:table-row sm:py-0',
+    cell: 'block py-1 sm:table-cell sm:py-2',
+    label: 'sm:hidden',
+  },
+  md: {
+    table: 'block md:table',
+    head: 'hidden md:table-header-group',
+    body: 'block md:table-row-group',
+    row: 'block py-2 md:table-row md:py-0',
+    cell: 'block py-1 md:table-cell md:py-2',
+    label: 'md:hidden',
+  },
+  lg: {
+    table: 'block lg:table',
+    head: 'hidden lg:table-header-group',
+    body: 'block lg:table-row-group',
+    row: 'block py-2 lg:table-row lg:py-0',
+    cell: 'block py-1 lg:table-cell lg:py-2',
+    label: 'lg:hidden',
+  },
+} satisfies Record<StackBreakpoint, Record<string, string>>;
 
 /**
  * DataTable — the resource list, once.
@@ -183,11 +226,13 @@ export function DataTable<TData extends RowData>({
   pageSize = 25,
   virtualize = false,
   virtualizeHeight = '32rem',
+  stackBelow,
   caption,
   className,
   'data-testid': testId = 'data-table',
 }: DataTableProps<TData>) {
   const paginated = pagination && !virtualize;
+  const stacked = stackBelow ? STACKED[stackBelow] : undefined;
 
   const [sorting, setSorting] = useState(initialSorting);
 
@@ -281,9 +326,10 @@ export function DataTable<TData extends RowData>({
        * fifteen `<tr>`s exist.
        */
       aria-rowcount={table.getPrePaginatedRowModel().rows.length}
+      className={stacked?.table}
     >
       {caption ? <caption className="sr-only">{caption}</caption> : null}
-      <TableHeader>
+      <TableHeader className={stacked?.head}>
         {table.getHeaderGroups().map((headerGroup) => (
           <TableRow key={headerGroup.id} aria-rowindex={1}>
             {headerGroup.headers.map((header) => (
@@ -317,12 +363,12 @@ export function DataTable<TData extends RowData>({
         ))}
       </TableHeader>
 
-      <TableBody>
+      <TableBody className={stacked?.body}>
         {loading ? (
           Array.from({ length: 5 }, (_, rowIndex) => (
-            <TableRow key={`skeleton-${rowIndex}`}>
+            <TableRow key={`skeleton-${rowIndex}`} className={stacked?.row}>
               {leafColumns.map((column) => (
-                <TableCell key={column.id}>
+                <TableCell key={column.id} className={stacked?.cell}>
                   <Skeleton className="h-4 w-full" />
                 </TableCell>
               ))}
@@ -359,12 +405,21 @@ export function DataTable<TData extends RowData>({
                 data-state={row.getIsSelected() ? 'selected' : undefined}
                 onClick={onRowClick ? () => onRowClick(row.original) : undefined}
                 interactive={!!onRowClick}
+                className={stacked?.row}
               >
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
+                {row.getVisibleCells().map((cell, cellIndex) => {
+                  const { header } = cell.column.columnDef;
+                  return (
+                    <TableCell key={cell.id} className={stacked?.cell}>
+                      {stacked && cellIndex > 0 && typeof header === 'string' ? (
+                        <span className={cn('mr-2 text-xs text-muted-foreground', stacked.label)}>
+                          {header}:
+                        </span>
+                      ) : null}
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  );
+                })}
               </TableRow>
             ))}
 
